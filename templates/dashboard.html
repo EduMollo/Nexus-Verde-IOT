@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Nexus Verde IOT — Centro de Controle</title>
+  <style>
+    :root {
+      --bg: #0a1410;
+      --panel: #11201a;
+      --border: #1f3a2e;
+      --accent: #3fd77a;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #e3b341;
+      --orange: #db8a3a;
+      --text: #cfe8d8;
+      --muted: #7fa890;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    header h1 { font-size: 1.2rem; color: var(--accent); letter-spacing: 1px; }
+    header span { font-size: 0.78rem; color: var(--muted); }
+    #status-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--muted); margin-left: auto; transition: background 0.3s;
+    }
+    #status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    main { padding: 24px 32px; display: grid; gap: 20px; }
+
+    /* Faixa de status da constelação */
+    .constellation {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px;
+    }
+    .constellation h2 { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+    .sats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .sat {
+      flex: 1; min-width: 110px; text-align: center;
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px;
+      background: rgba(63, 215, 122, 0.04); position: relative; transition: all .3s;
+    }
+    .sat .icon { font-size: 1.4rem; }
+    .sat .name { font-size: 0.74rem; color: var(--text); margin-top: 4px; }
+    .sat .role { font-size: 0.66rem; color: var(--muted); }
+    .sat.active {
+      border-color: var(--accent);
+      background: rgba(63, 215, 122, 0.14);
+      box-shadow: 0 0 14px rgba(63, 215, 122, 0.25);
+    }
+    .sat.active .role { color: var(--accent); }
+    .progress-wrap { margin-top: 12px; }
+    .progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .progress-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+    .progress-label { font-size: 0.7rem; color: var(--muted); margin-top: 6px; }
+
+    /* Métricas */
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent);
+    }
+    .card.alert::before { background: var(--red); }
+    .card-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .card-value { font-size: 1.9rem; font-weight: 700; color: var(--text); margin: 8px 0 4px; }
+    .card-unit  { font-size: 0.72rem; color: var(--muted); }
+    .card-icon  { position: absolute; right: 16px; top: 16px; font-size: 1.5rem; opacity: 0.15; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+    @media (max-width: 880px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .section {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+    }
+    .section h2 { font-size: 0.88rem; color: var(--muted); margin-bottom: 14px; }
+    canvas { width: 100% !important; }
+
+    /* Mapa de setores */
+    .sectors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .sector {
+      aspect-ratio: 1.4; border-radius: 8px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; border: 1px solid var(--border);
+      font-size: 0.72rem; background: rgba(63,185,80,0.10); color: var(--text);
+    }
+    .sector small { color: var(--muted); font-size: 0.62rem; }
+    .sector.ok       { background: rgba(63,185,80,0.16);  border-color: #2e7d4a; }
+    .sector.atencao  { background: rgba(227,179,65,0.16); border-color: #8a6d22; }
+    .sector.critico  { background: rgba(248,81,73,0.18);  border-color: #8a2f2c; animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+
+    /* Log de alertas */
+    #alert-list { list-style: none; max-height: 260px; overflow-y: auto; }
+    #alert-list li {
+      padding: 8px 12px; border-left: 3px solid var(--red);
+      background: rgba(248, 81, 73, 0.07); border-radius: 4px;
+      font-size: 0.8rem; margin-bottom: 6px; color: #ffb0ac;
+    }
+    #alert-list li.ok { border-left-color: var(--green); background: rgba(63,185,80,0.08); color: #93e6a8; }
+
+    footer {
+      text-align: center; padding: 16px; font-size: 0.72rem; color: var(--muted);
+      border-top: 1px solid var(--border); margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="font-size:1.6rem">🛰️</div>
+  <div>
+    <h1>NEXUS VERDE IOT — Centro de Controle</h1>
+    <span>Global Solution 2026 · Economia Espacial · Monitoramento de Florestas com IA</span>
+  </div>
+  <div id="status-dot" title="Status da conexão"></div>
+</header>
+
+<main>
+
+  <!-- Constelação -->
+  <div class="constellation">
+    <h2>Constelação · Revezamento de Satélites — <span id="region">Amazônia</span></h2>
+    <div class="sats" id="sats"></div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div id="pass-progress"></div></div>
+      <div class="progress-label" id="pass-label">Aguardando telemetria…</div>
+    </div>
+  </div>
+
+  <!-- Métricas -->
+  <div class="metrics">
+    <div class="card" id="card-ndvi">
+      <div class="card-icon">🌿</div>
+      <div class="card-label">Índice NDVI</div>
+      <div class="card-value" id="val-ndvi">–</div>
+      <div class="card-unit">vegetação</div>
+    </div>
+    <div class="card" id="card-temp">
+      <div class="card-icon">🌡️</div>
+      <div class="card-label">Temp. Superfície</div>
+      <div class="card-value" id="val-temp">–</div>
+      <div class="card-unit">°C</div>
+    </div>
+    <div class="card" id="card-status">
+      <div class="card-icon">🌳</div>
+      <div class="card-label">Cobertura</div>
+      <div class="card-value" id="val-status" style="font-size:1.1rem">–</div>
+      <div class="card-unit">setor <span id="val-sector">–</span></div>
+    </div>
+    <div class="card" id="card-batt">
+      <div class="card-icon">🔋</div>
+      <div class="card-label">Bateria Satélite</div>
+      <div class="card-value" id="val-batt">–</div>
+      <div class="card-unit">%</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Gráfico NDVI / Temperatura -->
+    <div class="section">
+      <h2>Histórico — NDVI e Temperatura de Superfície</h2>
+      <canvas id="chart" height="90"></canvas>
+    </div>
+
+    <!-- Mapa de setores -->
+    <div class="section">
+      <h2>Mapa de Setores Monitorados</h2>
+      <div class="sectors" id="sector-map"></div>
+    </div>
+  </div>
+
+  <!-- Alertas -->
+  <div class="section">
+    <h2>Log de Alertas Ambientais</h2>
+    <ul id="alert-list"><li class="ok">Sem alertas registrados.</li></ul>
+  </div>
+
+</main>
+
+<footer>NEXUS VERDE IOT · FIAP Global Solution 2026 · IoT, Minissatélites &amp; IA aplicada à preservação florestal</footer>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+  // ── Gráfico ─────────────────────────────────────────────────────────────
+  const ctx = document.getElementById('chart').getContext('2d');
+  const MAX_POINTS = 40;
+  const labels = [], ndviData = [], tempData = [];
+
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'NDVI', data: ndviData, borderColor: '#3fd77a',
+          backgroundColor: 'rgba(63,215,122,0.08)', tension: 0.4, pointRadius: 2, yAxisID: 'yNdvi' },
+        { label: 'Temp. Superfície (°C)', data: tempData, borderColor: '#db8a3a',
+          backgroundColor: 'rgba(219,138,58,0.08)', tension: 0.4, pointRadius: 2, yAxisID: 'yTemp' },
+      ]
+    },
+    options: {
+      animation: false,
+      plugins: { legend: { labels: { color: '#7fa890', font: { size: 11 } } } },
+      scales: {
+        x:     { ticks: { color: '#7fa890', font: { size: 10 }, maxTicksLimit: 8 }, grid: { color: '#16261d' } },
+        yNdvi: { position: 'left',  min: 0, max: 1, ticks: { color: '#3fd77a', font: { size: 10 } }, grid: { color: '#16261d' } },
+        yTemp: { position: 'right', ticks: { color: '#db8a3a', font: { size: 10 } }, grid: { drawOnChartArea: false } },
+      }
+    }
+  });
+
+  function pushPoint(ts, ndvi, temp) {
+    labels.push(ts.slice(11, 19));
+    ndviData.push(ndvi); tempData.push(temp);
+    if (labels.length > MAX_POINTS) { labels.shift(); ndviData.shift(); tempData.shift(); }
+    chart.update('none');
+  }
+
+  // ── Constelação ─────────────────────────────────────────────────────────
+  const satsEl = document.getElementById('sats');
+  let satsBuilt = 0;
+  function buildSats(total) {
+    if (satsBuilt === total) return;
+    satsBuilt = total;
+    satsEl.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const d = document.createElement('div');
+      d.className = 'sat'; d.id = 'sat-' + i;
+      d.innerHTML = `<div class="icon">🛰️</div><div class="name">NVSAT-${String(i+1).padStart(2,'0')}</div><div class="role">em órbita</div>`;
+      satsEl.appendChild(d);
+    }
+  }
+  function setActiveSat(idx, total) {
+    for (let i = 0; i < total; i++) {
+      const el = document.getElementById('sat-' + i);
+      if (!el) continue;
+      const active = i === idx;
+      el.classList.toggle('active', active);
+      el.querySelector('.role').textContent = active ? 'observando' : 'em órbita';
+    }
+  }
+
+  // ── Mapa de setores ─────────────────────────────────────────────────────
+  const SECTORS = ['A1','A2','B1','B2','C1','C2','D1','D2'];
+  const sectorMap = document.getElementById('sector-map');
+  const sectorState = {};
+  SECTORS.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'sector ok'; d.id = 'sec-' + s;
+    d.innerHTML = `${s}<small id="sec-ndvi-${s}">NDVI –</small>`;
+    sectorMap.appendChild(d);
+    sectorState[s] = 'ok';
+  });
+  function updateSector(sector, severity, ndvi) {
+    const el = document.getElementById('sec-' + sector);
+    if (!el) return;
+    el.className = 'sector ' + severity;
+    const n = document.getElementById('sec-ndvi-' + sector);
+    if (n && ndvi != null) n.textContent = 'NDVI ' + ndvi.toFixed(2);
+  }
+
+  // ── Alertas ─────────────────────────────────────────────────────────────
+  const alertList = document.getElementById('alert-list');
+  const alertLog = [];
+  function addAlert(msg, isOk = false) {
+    alertLog.unshift({ msg, isOk, ts: new Date().toLocaleTimeString('pt-BR') });
+    renderAlerts();
+  }
+  function renderAlerts() {
+    alertList.innerHTML = '';
+    const items = alertLog.slice(0, 12);
+    if (!items.length) { alertList.innerHTML = '<li class="ok">Sem alertas registrados.</li>'; return; }
+    items.forEach(({ msg, isOk, ts }) => {
+      const li = document.createElement('li');
+      li.className = isOk ? 'ok' : '';
+      li.textContent = `[${ts}] ${msg}`;
+      alertList.appendChild(li);
+    });
+  }
+
+  // ── Atualização da UI ───────────────────────────────────────────────────
+  function toggleAlert(cardId, on) {
+    document.getElementById(cardId).classList.toggle('alert', on);
+  }
+
+  function updateUI(d) {
+    if (d.source === 'vision') { handleVision(d); return; }
+    if (!d.satellite_id) return;
+
+    const total = d.total_satellites || 6;
+    buildSats(total);
+    if (d.active_index != null) setActiveSat(d.active_index, total);
+    if (d.region) document.getElementById('region').textContent = d.region;
+
+    // Progresso da janela do satélite
+    if (d.pass_progress_pct != null) {
+      document.getElementById('pass-progress').style.width = d.pass_progress_pct + '%';
+      document.getElementById('pass-label').textContent =
+        `${d.satellite_id} observando há ${d.pass_progress_pct}% da janela · próximo: ${d.next_satellite || '–'} · revisita ~${d.revisit_minutes || 60} min`;
+    }
+
+    // Métricas
+    document.getElementById('val-ndvi').textContent   = d.ndvi != null ? d.ndvi.toFixed(2) : '–';
+    document.getElementById('val-temp').textContent   = d.surface_temp_c ?? '–';
+    document.getElementById('val-status').textContent = d.vegetation_status || '–';
+    document.getElementById('val-sector').textContent = d.sector || '–';
+    document.getElementById('val-batt').textContent   = d.battery_pct ?? '–';
+
+    toggleAlert('card-ndvi',   (d.ndvi ?? 1) < 0.6);
+    toggleAlert('card-temp',   (d.surface_temp_c ?? 0) >= 45);
+    toggleAlert('card-status', d.severity === 'critico');
+
+    const sev = d.severity || 'ok';
+    if (d.sector) updateSector(d.sector, sev, d.ndvi);
+    if (d.timestamp) pushPoint(d.timestamp, d.ndvi, d.surface_temp_c);
+
+    if (d.alerts && d.alerts.length) d.alerts.forEach(a => addAlert(a));
+    else if (sev === 'ok') addAlert(`${d.satellite_id} · setor ${d.sector}: floresta preservada`, true);
+  }
+
+  function handleVision(d) {
+    if (d.alerts && d.alerts.length) d.alerts.forEach(a => addAlert('IA: ' + a));
+    if (d.preserved_pct != null)
+      addAlert(`IA · ${d.satellite_id}: ${d.preserved_pct}% da imagem preservada`, true);
+  }
+
+  // ── SSE ─────────────────────────────────────────────────────────────────
+  const dot = document.getElementById('status-dot');
+  function connect() {
+    const es = new EventSource('/stream');
+    es.onopen = () => dot.classList.add('online');
+    es.onerror = () => { dot.classList.remove('online'); setTimeout(connect, 4000); };
+    es.onmessage = (e) => { try { updateUI(JSON.parse(e.data)); } catch (_) {} };
+  }
+
+  fetch('/api/history').then(r => r.json()).then(data => data.forEach(updateUI)).catch(() => {});
+  connect();
+</script>
+</body>
+</html>

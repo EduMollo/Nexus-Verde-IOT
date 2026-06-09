@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "author": "NEXUS VERDE IOT - FIAP 2026",
+  "editor": {
+    "welcome": "NEXUS VERDE IOT - Payload de Minissatelite (ESP32) - Wokwi"
+  },
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "wokwi-esp32-devkit-v1",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "id": "dht22",
+      "type": "wokwi-dht22",
+      "top": -80,
+      "left": 200,
+      "attrs": {}
+    },
+    {
+      "id": "lcd1",
+      "type": "wokwi-lcd1602",
+      "top": 120,
+      "left": 200,
+      "attrs": { "pins": "i2c" }
+    },
+    {
+      "id": "ldr1",
+      "type": "wokwi-photoresistor-sensor",
+      "top": -80,
+      "left": 360,
+      "attrs": {}
+    },
+    {
+      "id": "ledOk",
+      "type": "wokwi-led",
+      "top": 40,
+      "left": 360,
+      "attrs": { "color": "green", "label": "Preservada" }
+    },
+    {
+      "id": "ledAlert",
+      "type": "wokwi-led",
+      "top": 40,
+      "left": 420,
+      "attrs": { "color": "red", "label": "Alerta" }
+    },
+    {
+      "id": "rOk",
+      "type": "wokwi-resistor",
+      "top": 70,
+      "left": 360,
+      "attrs": { "value": "220" }
+    },
+    {
+      "id": "rAlert",
+      "type": "wokwi-resistor",
+      "top": 70,
+      "left": 420,
+      "attrs": { "value": "220" }
+    },
+    {
+      "id": "buzzer1",
+      "type": "wokwi-buzzer",
+      "top": 220,
+      "left": 360,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    ["esp32:D4",    "dht22:SDA",   "green",  []],
+    ["esp32:3V3",   "dht22:VCC",   "red",    []],
+    ["esp32:GND.1", "dht22:GND",   "black",  []],
+
+    ["esp32:D21",   "lcd1:SDA",    "blue",   []],
+    ["esp32:D22",   "lcd1:SCL",    "yellow", []],
+    ["esp32:3V3",   "lcd1:VCC",    "red",    []],
+    ["esp32:GND.1", "lcd1:GND",    "black",  []],
+
+    ["esp32:3V3",   "ldr1:VCC",    "red",    []],
+    ["esp32:GND.1", "ldr1:GND",    "black",  []],
+    ["esp32:D34",   "ldr1:AO",     "white",  []],
+
+    ["esp32:D2",    "rOk:1",       "green",  []],
+    ["rOk:2",       "ledOk:A",     "green",  []],
+    ["ledOk:C",     "esp32:GND.2", "black",  []],
+
+    ["esp32:D15",   "rAlert:1",    "orange", []],
+    ["rAlert:2",    "ledAlert:A",  "orange", []],
+    ["ledAlert:C",  "esp32:GND.3", "black",  []],
+
+    ["esp32:D5",    "buzzer1:1",   "purple", []],
+    ["buzzer1:2",   "esp32:GND.3", "black",  []]
+  ]
+}
